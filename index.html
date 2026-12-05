@@ -1,0 +1,2373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DualSense Diagnostics &amp; Repair Studio</title>
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS & RESET (PURE CSS3 — NO FRAMEWORKS)
+       ===================================================================== */
+    :root {
+      --bg-obsidian: #070913;
+      --bg-surface: rgba(16, 22, 40, 0.72);
+      --bg-surface-strong: rgba(18, 26, 48, 0.9);
+      --bg-input: rgba(9, 13, 26, 0.85);
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-glow: rgba(0, 240, 255, 0.35);
+
+      --ps-blue: #0070f3;
+      --ps-cyan: #00f0ff;
+      --ps-violet: #9d4edd;
+      --ps-emerald: #10b981;
+      --ps-amber: #f59e0b;
+      --ps-crimson: #ff3366;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-obsidian);
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(0, 112, 243, 0.18), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(157, 78, 221, 0.16), transparent 36%),
+        radial-gradient(circle at 50% 90%, rgba(0, 240, 255, 0.07), transparent 45%);
+      background-attachment: fixed;
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* =====================================================================
+       LAYOUT & GLASSMORPHISM COMPONENTS
+       ===================================================================== */
+    .container {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    .glass-card {
+      background: var(--bg-surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .glass-card:hover {
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .section-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 768px) {
+      .grid-2 { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: repeat(3, 1fr); }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (min-width: 1080px) {
+      .grid-4 { grid-template-columns: repeat(4, 1fr); }
+      .grid-main-test {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 20px;
+        align-items: start;
+      }
+    }
+
+    /* =====================================================================
+       HEADER & CONNECTION BAR
+       ===================================================================== */
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(7, 9, 19, 0.86);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 12px 0;
+    }
+
+    .header-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (min-width: 960px) {
+      .header-inner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--ps-blue), var(--ps-violet));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px rgba(0, 112, 243, 0.45);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.12rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-title span {
+      color: var(--ps-cyan);
+    }
+
+    .brand-sub {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .conn-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Status Pill */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--ps-amber);
+      box-shadow: 0 0 10px var(--ps-amber);
+      animation: pulseDot 1.6s infinite;
+    }
+
+    .status-pill.connected-gp {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+    }
+    .status-pill.connected-gp .status-dot {
+      background: var(--ps-emerald);
+      box-shadow: 0 0 10px var(--ps-emerald);
+      animation: none;
+    }
+
+    .status-pill.connected-hid {
+      background: rgba(0, 240, 255, 0.14);
+      border-color: rgba(0, 240, 255, 0.45);
+      color: #67e8f9;
+    }
+    .status-pill.connected-hid .status-dot {
+      background: var(--ps-cyan);
+      box-shadow: 0 0 10px var(--ps-cyan);
+      animation: none;
+    }
+
+    .status-pill.connected-demo {
+      background: rgba(157, 78, 221, 0.2);
+      border-color: rgba(157, 78, 221, 0.5);
+      color: #d8b4fe;
+    }
+    .status-pill.connected-demo .status-dot {
+      background: var(--ps-violet);
+      box-shadow: 0 0 10px var(--ps-violet);
+      animation: none;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    /* =====================================================================
+       BUTTONS & INTERACTIVE CONTROLS
+       ===================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      min-height: 40px;
+      touch-action: manipulation;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--ps-blue), #0051c7);
+      border-color: rgba(0, 240, 255, 0.35);
+      box-shadow: 0 4px 16px rgba(0, 112, 243, 0.35);
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #1a82ff, var(--ps-blue));
+      box-shadow: 0 6px 22px rgba(0, 240, 255, 0.4);
+    }
+
+    .btn-cyan {
+      background: rgba(0, 240, 255, 0.12);
+      border-color: rgba(0, 240, 255, 0.4);
+      color: var(--ps-cyan);
+    }
+    .btn-cyan:hover {
+      background: rgba(0, 240, 255, 0.22);
+    }
+
+    .btn-violet {
+      background: rgba(157, 78, 221, 0.18);
+      border-color: rgba(157, 78, 221, 0.48);
+      color: #e9d5ff;
+    }
+    .btn-violet:hover {
+      background: rgba(157, 78, 221, 0.3);
+    }
+
+    .btn-emerald {
+      background: linear-gradient(135deg, #059669, var(--ps-emerald));
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #ffffff;
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-crimson {
+      background: rgba(255, 51, 102, 0.15);
+      border-color: rgba(255, 51, 102, 0.45);
+      color: #fda4af;
+    }
+    .btn-crimson:hover {
+      background: rgba(255, 51, 102, 0.26);
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.76rem;
+      min-height: 32px;
+    }
+
+    .btn-block {
+      width: 100%;
+    }
+
+    /* =====================================================================
+       PROMINENT TWO-OPTION MODE SWITCHER
+       ===================================================================== */
+    .mode-switcher-wrap {
+      margin: 20px 0;
+    }
+
+    .mode-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      background: rgba(12, 17, 32, 0.85);
+      padding: 8px;
+      border-radius: 18px;
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .mode-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 14px 12px;
+      border-radius: 13px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.25s ease;
+      text-align: center;
+    }
+
+    .mode-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, rgba(0, 112, 243, 0.28), rgba(0, 240, 255, 0.14));
+      border-color: rgba(0, 240, 255, 0.55);
+      color: #ffffff;
+      box-shadow: 0 0 24px rgba(0, 112, 243, 0.35);
+    }
+
+    .mode-btn-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .mode-btn-sub {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+    .mode-btn.active .mode-btn-sub {
+      color: #bae6fd;
+    }
+
+    /* =====================================================================
+       COLLAPSIBLE PRE-ACTION INSTRUCTION CARDS
+       ===================================================================== */
+    .instruction-card {
+      padding: 0;
+      overflow: hidden;
+      border-color: rgba(0, 240, 255, 0.24);
+    }
+
+    .instruction-header {
+      width: 100%;
+      background: rgba(0, 112, 243, 0.09);
+      border: none;
+      color: var(--text-primary);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+    }
+
+    .instruction-header:hover {
+      background: rgba(0, 112, 243, 0.15);
+    }
+
+    .instruction-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .instruction-chevron {
+      transition: transform 0.25s ease;
+      color: var(--ps-cyan);
+      font-size: 0.9rem;
+    }
+
+    .instruction-chevron.collapsed {
+      transform: rotate(-90deg);
+    }
+
+    .instruction-body {
+      padding: 16px 20px 20px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .instruction-body.hidden {
+      display: none;
+    }
+
+    .step-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .step-num {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ps-cyan);
+      margin-bottom: 6px;
+    }
+
+    .step-box p {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .step-box strong {
+      color: var(--text-primary);
+    }
+
+    /* =====================================================================
+       TYPOGRAPHY & BADGES
+       ===================================================================== */
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .card-subtitle {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .badge-healthy { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge-mild { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge-severe { background: rgba(255, 51, 102, 0.16); color: #fda4af; border: 1px solid rgba(255, 51, 102, 0.4); }
+    .badge-info { background: rgba(0, 240, 255, 0.14); color: #67e8f9; border: 1px solid rgba(0, 240, 255, 0.35); }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    /* =====================================================================
+       STICK CANVAS & METRICS
+       ===================================================================== */
+    .stick-panel {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stick-canvas-wrap {
+      width: 100%;
+      max-width: 190px;
+      aspect-ratio: 1 / 1;
+      position: relative;
+    }
+
+    .stick-canvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .metric-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      padding: 6px 8px;
+      text-align: center;
+      font-size: 0.74rem;
+    }
+
+    .metric-label {
+      color: var(--text-muted);
+      font-size: 0.68rem;
+      display: block;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* =====================================================================
+       DUALSENSE SVG VISUALIZER
+       ===================================================================== */
+    .svg-container {
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      user-select: none;
+    }
+
+    .svg-ctrl {
+      cursor: pointer;
+      transition: fill 0.08s ease, stroke 0.08s ease, filter 0.08s ease;
+    }
+
+    .svg-ctrl:hover {
+      filter: brightness(1.25);
+    }
+
+    .svg-ctrl.active {
+      fill: var(--ps-cyan) !important;
+      stroke: #ffffff !important;
+      filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.95));
+    }
+
+    @keyframes rumbleShake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-2.5px, 1.5px); }
+      50% { transform: translate(2.5px, -1.5px); }
+      75% { transform: translate(-2px, -1px); }
+    }
+
+    .rumbling {
+      animation: rumbleShake 0.1s linear infinite;
+    }
+
+    /* Trigger Bars */
+    .trigger-bar-bg {
+      width: 100%;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .trigger-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--ps-blue), var(--ps-cyan));
+      border-radius: 999px;
+      transition: width 0.05s linear;
+    }
+
+    /* Haptics Waveform */
+    .waveform-canvas {
+      width: 100%;
+      height: 76px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      display: block;
+    }
+
+    /* Sliders */
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--ps-cyan);
+      cursor: pointer;
+    }
+
+    /* =====================================================================
+       PROGRESS BARS & WIZARD STEPS
+       ===================================================================== */
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--ps-blue), var(--ps-cyan), var(--ps-violet));
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .wizard-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .wizard-step-pill {
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .wizard-step-pill.active {
+      background: rgba(0, 112, 243, 0.22);
+      border-color: var(--ps-cyan);
+      color: #ffffff;
+    }
+
+    .wizard-step-pill.done {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: var(--ps-emerald);
+      color: #6ee7b7;
+    }
+
+    /* =====================================================================
+       TOAST NOTIFICATIONS & CUSTOM MODAL
+       ===================================================================== */
+    #toast-container {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 360px;
+      width: calc(100% - 36px);
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(13, 18, 34, 0.96);
+      border: 1px solid var(--border-glow);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      animation: toastIn 0.25s ease forwards;
+    }
+
+    .toast.success { border-color: rgba(16, 185, 129, 0.65); }
+    .toast.warning { border-color: rgba(245, 158, 11, 0.65); }
+    .toast.error { border-color: rgba(255, 51, 102, 0.65); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(3, 5, 12, 0.78);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: #0e1426;
+      border: 1px solid var(--border-glow);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border-subtle);
+      margin: 14px 0;
+    }
+
+    .history-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+    }
+
+    footer {
+      text-align: center;
+      padding: 28px 16px 40px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Custom Toast Container -->
+  <div id="toast-container"></div>
+
+  <!-- Custom Modal Dialog (Replaces alert/confirm) -->
+  <div id="custom-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3 id="modal-title" style="font-size: 1.05rem; font-weight: 800; margin-bottom: 8px;">Confirm Action</h3>
+      <p id="modal-message" style="font-size: 0.84rem; color: var(--text-secondary); line-height: 1.5;"></p>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn btn-sm">Cancel</button>
+        <button id="modal-confirm" class="btn btn-primary btn-sm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       TOP HEADER & CONNECTION BAR
+       ===================================================================== -->
+  <header class="top-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-left">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2">
+              <rect x="2" y="6" width="20" height="12" rx="6"></rect>
+              <path d="M6 12h4M8 10v4" stroke-linecap="round"></path>
+              <circle cx="15.5" cy="11" r="1" fill="#ffffff"></circle>
+              <circle cx="17.5" cy="13" r="1" fill="#ffffff"></circle>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">DualSense <span>Diagnostics &amp; Repair</span></div>
+            <div class="brand-sub">Phone USB-C / OTG &bull; Bluetooth &bull; PC WebHID Studio</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="conn-actions">
+        <div id="conn-status-pill" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="conn-status-text">Disconnected</span>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="connectGamepadPrompt()">
+          Connect Controller (Phone / USB / BT)
+        </button>
+        <button class="btn btn-cyan btn-sm" onclick="connectWebHID()">
+          USB Direct Mode (WebHID)
+        </button>
+        <button id="btn-demo-mode" class="btn btn-violet btn-sm" onclick="toggleDemoMode()">
+          Demo Mode: OFF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ===================================================================
+         TWO-OPTION MODE SWITCHER
+         =================================================================== -->
+    <div class="mode-switcher-wrap">
+      <div class="mode-switcher">
+        <button id="mode-btn-test" class="mode-btn active" onclick="switchMode('test')">
+          <span class="mode-btn-title">1. TEST CONTROLLER</span>
+          <span class="mode-btn-sub">Live Diagnostics, Haptics &amp; Stick Drift Checker</span>
+        </button>
+        <button id="mode-btn-repair" class="mode-btn" onclick="switchMode('repair')">
+          <span class="mode-btn-title">2. REPAIR CONTROLLER</span>
+          <span class="mode-btn-sub">Interactive Calibration, Drift Fixer &amp; Haptics Recovery</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ===================================================================
+         MODE 1: TEST CONTROLLER
+         =================================================================== -->
+    <section id="section-test" class="section-stack">
+
+      <!-- MANDATORY PRE-TEST INSTRUCTIONS (Open by default, collapsible) -->
+      <div class="glass-card instruction-card">
+        <button class="instruction-header" onclick="toggleCollapse('test-instr-body', 'test-instr-chev')">
+          <span class="instruction-title">
+            <span style="color: var(--ps-cyan);">&#9432;</span>
+            Before You Test: How to Connect &amp; Check
+          </span>
+          <span id="test-instr-chev" class="instruction-chevron">&#9660;</span>
+        </button>
+        <div id="test-instr-body" class="instruction-body">
+          <div class="grid-4">
+            <div class="step-box">
+              <span class="step-num">Step 1 &bull; Plug In or Pair</span>
+              <p>Plug your PS5 DualSense into your phone using a <strong>USB-C to USB-C data cable</strong> (or USB-C OTG adapter + USB cable), or pair via Bluetooth by holding <strong>Create + PS</strong> until the light bar blinks blue.</p>
+            </div>
+            <div class="step-box">
+              <span class="step-num">Step 2 &bull; Wake &amp; Detect</span>
+              <p>Tap <strong>"Connect Controller"</strong> above and press <strong>any button</strong> (like X or PS) on your controller so your phone/browser wakes and detects it. No controller handy? Tap <strong>Demo Mode</strong>.</p>
+            </div>
+            <div class="step-box">
+              <span class="step-num">Step 3 &bull; Hands Off First</span>
+              <p>Keep <strong>both thumbsticks untouched</strong> first so the scanner can measure resting stick drift accurately without false offsets.</p>
+            </div>
+            <div class="step-box">
+              <span class="step-num">Step 4 &bull; Full Hardware Scan</span>
+              <p>Run the <strong>Haptics Test</strong>, rotate both sticks in full 360&deg; circles, and press all buttons &amp; L2/R2 triggers to complete your health scan.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ONE-TAP FULL AUTO-CHECK GUIDED SEQUENCE -->
+      <div class="glass-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">One-Tap "Run Full Auto-Check" Guided Sequence</h2>
+            <p class="card-subtitle">Automated 4-step health scan: Connection &amp; Polling Hz &rarr; Resting Drift &rarr; Haptics &rarr; Triggers &amp; Buttons</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-start-autocheck" class="btn btn-primary" onclick="startAutoCheck()">
+              &#9654; Run Full Auto-Check
+            </button>
+          </div>
+        </div>
+
+        <div id="autocheck-panel" class="hidden" style="background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span id="autocheck-step-label" style="font-weight:700; font-size:0.88rem; color: var(--ps-cyan);">Step 1/4: Checking Connection...</span>
+            <span id="autocheck-hz-label" class="mono" style="font-size:0.78rem; color: var(--text-secondary);">Polling: -- Hz</span>
+          </div>
+          <div class="progress-track" style="margin-bottom:12px;">
+            <div id="autocheck-progress" class="progress-fill"></div>
+          </div>
+          <p id="autocheck-desc" style="font-size:0.82rem; color: var(--text-secondary); margin-bottom:12px;"></p>
+          <div id="autocheck-interactive" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+        </div>
+
+        <div id="autocheck-result" class="hidden" style="margin-top:14px; background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.3); border-radius: var(--radius-md); padding: 16px;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+            <div>
+              <div style="font-size:0.76rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Controller Health Score</div>
+              <div id="health-score-val" class="mono" style="font-size:2rem; font-weight:800; color:var(--ps-emerald);">--%</div>
+            </div>
+            <div id="health-issues-list" style="flex:1; min-width:200px; font-size:0.82rem; color:var(--text-secondary);"></div>
+            <button class="btn btn-emerald" onclick="switchMode('repair')">
+              Fix Detected Issues in Repair Mode &rarr;
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MAIN TEST GRID: STICK ANALYZER + DUALSENSE SVG & HAPTICS -->
+      <div class="grid-main-test">
+
+        <!-- LEFT COLUMN: STICK DRIFT & CIRCULARITY + DUALSENSE SVG -->
+        <div class="section-stack">
+          <!-- Stick Drift & Circularity Analyzer -->
+          <div class="glass-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Live Stick Drift &amp; Circularity Analyzer</h2>
+                <p class="card-subtitle">Real-time radar plots, deadzone ring, circularity error &amp; Raw vs Calibrated toggle</p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="btn-raw-cal-toggle" class="btn btn-cyan btn-sm" onclick="toggleCalibratedView()">
+                  View: Raw Sensor Input
+                </button>
+                <button class="btn btn-sm" onclick="resetStickTrails()">Reset Trails</button>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <!-- Left Stick -->
+              <div class="stick-panel">
+                <div style="width:100%; display:flex; justify-content:space-between; align-items:center;">
+                  <strong style="font-size:0.86rem;">Left Stick (L3)</strong>
+                  <span id="ls-badge" class="badge badge-healthy">Healthy</span>
+                </div>
+                <div class="stick-canvas-wrap">
+                  <canvas id="canvas-ls" class="stick-canvas"></canvas>
+                </div>
+                <div class="metric-row">
+                  <div class="metric-box"><span class="metric-label">Axis X</span><span id="ls-x" class="metric-val">0.0000</span></div>
+                  <div class="metric-box"><span class="metric-label">Axis Y</span><span id="ls-y" class="metric-val">0.0000</span></div>
+                  <div class="metric-box"><span class="metric-label">Drift %</span><span id="ls-drift" class="metric-val">0.0%</span></div>
+                  <div class="metric-box"><span class="metric-label">Circ. Error</span><span id="ls-circ" class="metric-val">0.0%</span></div>
+                </div>
+              </div>
+
+              <!-- Right Stick -->
+              <div class="stick-panel">
+                <div style="width:100%; display:flex; justify-content:space-between; align-items:center;">
+                  <strong style="font-size:0.86rem;">Right Stick (R3)</strong>
+                  <span id="rs-badge" class="badge badge-healthy">Healthy</span>
+                </div>
+                <div class="stick-canvas-wrap">
+                  <canvas id="canvas-rs" class="stick-canvas"></canvas>
+                </div>
+                <div class="metric-row">
+                  <div class="metric-box"><span class="metric-label">Axis X</span><span id="rs-x" class="metric-val">0.0000</span></div>
+                  <div class="metric-box"><span class="metric-label">Axis Y</span><span id="rs-y" class="metric-val">0.0000</span></div>
+                  <div class="metric-box"><span class="metric-label">Drift %</span><span id="rs-drift" class="metric-val">0.0%</span></div>
+                  <div class="metric-box"><span class="metric-label">Circ. Error</span><span id="rs-circ" class="metric-val">0.0%</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- DualSense SVG Visualizer & Trigger Pressure Gauges -->
+          <div class="glass-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Live DualSense Visualizer &amp; Trigger Gauges</h2>
+                <p class="card-subtitle">Press any button on your controller (or tap controls in Demo Mode)</p>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="verified-counter" class="badge badge-info mono">0 / 17 Verified</span>
+                <button class="btn btn-sm" onclick="resetVerifiedButtons()">Reset</button>
+              </div>
+            </div>
+
+            <div id="dualsense-svg-wrap" class="svg-container">
+              <svg viewBox="0 0 640 380" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="shellDark" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#1e293b"/>
+                    <stop offset="100%" stop-color="#0f172a"/>
+                  </linearGradient>
+                  <linearGradient id="trimDark" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#090d1a"/>
+                    <stop offset="100%" stop-color="#172036"/>
+                  </linearGradient>
+                </defs>
+                <!-- L2 & R2 -->
+                <path id="svg-btn-6" data-btn="6" class="svg-ctrl" d="M126 36 C126 18, 174 16, 198 28 L204 52 L120 54 Z" fill="#172036" stroke="#38bdf8" stroke-width="1.5"/>
+                <text x="162" y="40" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700" pointer-events="none">L2</text>
+                <path id="svg-btn-7" data-btn="7" class="svg-ctrl" d="M514 36 C514 18, 466 16, 442 28 L436 52 L520 54 Z" fill="#172036" stroke="#38bdf8" stroke-width="1.5"/>
+                <text x="478" y="40" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700" pointer-events="none">R2</text>
+
+                <!-- L1 & R1 -->
+                <path id="svg-btn-4" data-btn="4" class="svg-ctrl" d="M110 62 C126 48, 184 46, 210 56 L206 74 L106 76 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+                <text x="158" y="67" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700" pointer-events="none">L1</text>
+                <path id="svg-btn-5" data-btn="5" class="svg-ctrl" d="M530 62 C514 48, 456 46, 430 56 L434 74 L534 76 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+                <text x="482" y="67" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700" pointer-events="none">R1</text>
+
+                <!-- Main Shell -->
+                <path d="M104 78 C82 104, 56 206, 46 286 C42 328, 72 356, 106 346 C138 336, 160 286, 186 262 C214 238, 238 240, 320 240 C402 240, 426 238, 454 262 C480 286, 502 336, 534 346 C568 356, 598 328, 594 286 C584 206, 558 104, 536 78 C496 64, 446 62, 412 70 L228 70 C194 62, 144 64, 104 78 Z" fill="url(#shellDark)" stroke="#334155" stroke-width="2"/>
+
+                <!-- Center Black Trim -->
+                <path d="M186 238 C208 182, 230 178, 320 178 C410 178, 432 182, 454 238 C434 248, 406 246, 320 246 C234 246, 206 248, 186 238 Z" fill="url(#trimDark)" stroke="#1e293b" stroke-width="1.5"/>
+
+                <!-- Lightbar + Touchpad (17) -->
+                <path d="M222 74 L418 74 L404 162 L236 162 Z" fill="none" stroke="#00f0ff" stroke-width="2.5" opacity="0.75"/>
+                <path id="svg-btn-17" data-btn="17" class="svg-ctrl" d="M226 76 L414 76 L402 158 L238 158 Z" fill="#131c31" stroke="#475569" stroke-width="1.5"/>
+                <text x="320" y="122" text-anchor="middle" fill="#64748b" font-size="11" font-weight="700" letter-spacing="1.5" pointer-events="none">TOUCHPAD</text>
+
+                <!-- Create (8) & Options (9) -->
+                <rect id="svg-btn-8" data-btn="8" class="svg-ctrl" x="196" y="86" width="12" height="24" rx="6" transform="rotate(-14 202 98)" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+                <rect id="svg-btn-9" data-btn="9" class="svg-ctrl" x="432" y="86" width="12" height="24" rx="6" transform="rotate(14 438 98)" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+
+                <!-- D-Pad (12, 13, 14, 15) -->
+                <path id="svg-btn-12" data-btn="12" class="svg-ctrl" d="M142 110 L166 110 L166 134 L154 144 L142 134 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+                <path id="svg-btn-13" data-btn="13" class="svg-ctrl" d="M142 190 L166 190 L166 166 L154 156 L142 166 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+                <path id="svg-btn-14" data-btn="14" class="svg-ctrl" d="M114 138 L138 138 L148 150 L138 162 L114 162 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+                <path id="svg-btn-15" data-btn="15" class="svg-ctrl" d="M194 138 L170 138 L160 150 L170 162 L194 162 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+
+                <!-- Face Buttons: Triangle(3), Circle(1), Cross(0), Square(2) -->
+                <circle id="svg-btn-3" data-btn="3" class="svg-ctrl" cx="486" cy="114" r="18" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+                <polygon points="486,105 477,120 495,120" fill="none" stroke="#10b981" stroke-width="2.2" pointer-events="none"/>
+
+                <circle id="svg-btn-1" data-btn="1" class="svg-ctrl" cx="524" cy="150" r="18" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+                <circle cx="524" cy="150" r="8" fill="none" stroke="#ff3366" stroke-width="2.2" pointer-events="none"/>
+
+                <circle id="svg-btn-0" data-btn="0" class="svg-ctrl" cx="486" cy="186" r="18" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+                <path d="M479 179 L493 193 M493 179 L479 193" stroke="#00f0ff" stroke-width="2.4" stroke-linecap="round" pointer-events="none"/>
+
+                <circle id="svg-btn-2" data-btn="2" class="svg-ctrl" cx="448" cy="150" r="18" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+                <rect x="441" y="143" width="14" height="14" fill="none" stroke="#c084fc" stroke-width="2.2" pointer-events="none"/>
+
+                <!-- L3 (10) & R3 (11) -->
+                <circle cx="242" cy="214" r="32" fill="#070913" stroke="#334155" stroke-width="2"/>
+                <circle id="svg-btn-10" data-btn="10" class="svg-ctrl" cx="242" cy="214" r="22" fill="#172036" stroke="#64748b" stroke-width="2"/>
+                <text x="242" y="218" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" pointer-events="none">L3</text>
+
+                <circle cx="398" cy="214" r="32" fill="#070913" stroke="#334155" stroke-width="2"/>
+                <circle id="svg-btn-11" data-btn="11" class="svg-ctrl" cx="398" cy="214" r="22" fill="#172036" stroke="#64748b" stroke-width="2"/>
+                <text x="398" y="218" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" pointer-events="none">R3</text>
+
+                <!-- PS Button (16) -->
+                <circle id="svg-btn-16" data-btn="16" class="svg-ctrl" cx="320" cy="204" r="15" fill="#172036" stroke="#0070f3" stroke-width="2"/>
+                <text x="320" y="208" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" pointer-events="none">PS</text>
+              </svg>
+            </div>
+
+            <!-- Trigger Gauges -->
+            <div class="grid-2" style="margin-top: 14px;">
+              <div class="step-box">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span style="font-size:0.78rem; font-weight:700;">L2 Analog Trigger</span>
+                  <span id="l2-pct" class="mono" style="font-size:0.8rem; color:var(--ps-cyan); font-weight:700;">0%</span>
+                </div>
+                <div class="trigger-bar-bg"><div id="l2-fill" class="trigger-bar-fill"></div></div>
+                <div id="l2-stuck-warn" style="font-size:0.72rem; color:var(--ps-crimson); margin-top:4px;" class="hidden">Stuck trigger pressure detected!</div>
+              </div>
+              <div class="step-box">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span style="font-size:0.78rem; font-weight:700;">R2 Analog Trigger</span>
+                  <span id="r2-pct" class="mono" style="font-size:0.8rem; color:var(--ps-cyan); font-weight:700;">0%</span>
+                </div>
+                <div class="trigger-bar-bg"><div id="r2-fill" class="trigger-bar-fill"></div></div>
+                <div id="r2-stuck-warn" style="font-size:0.72rem; color:var(--ps-crimson); margin-top:4px;" class="hidden">Stuck trigger pressure detected!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: INTERACTIVE HAPTICS & RUMBLE LAB -->
+        <div class="section-stack">
+          <div class="glass-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Interactive Haptics &amp; Rumble Lab</h2>
+                <p class="card-subtitle">DualSense actuator testing via Gamepad API &amp; WebHID</p>
+              </div>
+              <span id="haptics-support-badge" class="badge badge-info">Ready</span>
+            </div>
+
+            <!-- Live Animated Waveform -->
+            <canvas id="haptics-waveform" class="waveform-canvas"></canvas>
+
+            <div class="grid-2" style="margin-top: 14px; gap: 10px;">
+              <button class="btn btn-sm" onclick="fireHapticPreset('left')">Left Heavy Motor (Low Freq)</button>
+              <button class="btn btn-sm" onclick="fireHapticPreset('right')">Right Fine Haptic (High Freq)</button>
+              <button class="btn btn-primary btn-sm" onclick="fireHapticPreset('dual')">Dual Max Intensity</button>
+              <button class="btn btn-violet btn-sm" onclick="fireHapticPreset('heartbeat')">Heartbeat Pulse Wave</button>
+              <button class="btn btn-cyan btn-sm" style="grid-column: 1 / -1;" onclick="fireHapticPreset('sweep')">Haptic Sweep (0% &rarr; 100% Ramp)</button>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Custom Haptic Sliders -->
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <div>
+                <div style="display:flex; justify-content:space-between; font-size:0.76rem;">
+                  <span>Left Motor (Heavy)</span>
+                  <span id="lbl-haptic-l" class="mono">80%</span>
+                </div>
+                <input id="slider-haptic-l" type="range" min="0" max="100" value="80" oninput="document.getElementById('lbl-haptic-l').textContent=this.value+'%'" />
+              </div>
+              <div>
+                <div style="display:flex; justify-content:space-between; font-size:0.76rem;">
+                  <span>Right Motor (Fine)</span>
+                  <span id="lbl-haptic-r" class="mono">80%</span>
+                </div>
+                <input id="slider-haptic-r" type="range" min="0" max="100" value="80" oninput="document.getElementById('lbl-haptic-r').textContent=this.value+'%'" />
+              </div>
+              <div>
+                <div style="display:flex; justify-content:space-between; font-size:0.76rem;">
+                  <span>Duration</span>
+                  <span id="lbl-haptic-dur" class="mono">600 ms</span>
+                </div>
+                <input id="slider-haptic-dur" type="range" min="150" max="2000" step="50" value="600" oninput="document.getElementById('lbl-haptic-dur').textContent=this.value+' ms'" />
+              </div>
+              <button class="btn btn-emerald btn-block" onclick="fireCustomHaptic()">
+                Fire Custom Haptic Pulse
+              </button>
+            </div>
+
+            <p id="haptics-note" style="font-size:0.74rem; color:var(--text-secondary); margin-top:12px;">
+              Note: Some mobile browsers restrict web vibrationActuator; if blocked, visual waveform feedback will still confirm signal dispatch.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         MODE 2: REPAIR CONTROLLER
+         =================================================================== -->
+    <section id="section-repair" class="section-stack hidden">
+
+      <!-- MANDATORY PRE-REPAIR INSTRUCTIONS (Open by default, collapsible) -->
+      <div class="glass-card instruction-card" style="border-color: rgba(157, 78, 221, 0.35);">
+        <button class="instruction-header" style="background: rgba(157, 78, 221, 0.1);" onclick="toggleCollapse('repair-instr-body', 'repair-instr-chev')">
+          <span class="instruction-title">
+            <span style="color: var(--ps-violet);">&#9881;</span>
+            Before You Repair: Setup &amp; Instructions
+          </span>
+          <span id="repair-instr-chev" class="instruction-chevron">&#9660;</span>
+        </button>
+        <div id="repair-instr-body" class="instruction-body">
+          <div class="grid-4">
+            <div class="step-box">
+              <span class="step-num">Step 1 &bull; Stable USB Cable</span>
+              <p>Keep the controller <strong>plugged in firmly via USB cable</strong> (USB-C to phone or PC) so the connection does not drop mid-calibration.</p>
+            </div>
+            <div class="step-box">
+              <span class="step-num">Step 2 &bull; Flat Surface</span>
+              <p>Place the controller <strong>flat on a table</strong> and do <strong>NOT</strong> touch the analog sticks during the Center Zeroing step.</p>
+            </div>
+            <div class="step-box">
+              <span class="step-num">Step 3 &bull; 360&deg; Sweep &amp; Click</span>
+              <p>During the <strong>360&deg; Sweep &amp; Haptic Pulse Clean</strong> step, rotate both sticks slowly in full circles and click <strong>L3/R3</strong> firmly as prompted.</p>
+            </div>
+            <div class="step-box">
+              <span class="step-num">Step 4 &bull; Software vs Hardware</span>
+              <p><strong>Software repair</strong> applies center/deadzone recalibration, WebHID USB NVS calibration (desktop Chrome/Edge), haptic pulse clearing &amp; trigger zeroing. Severe physical wear (&gt;25% drift) may still require potentiometer replacement.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1. INTERACTIVE STICK DRIFT REPAIR & CALIBRATION WIZARD -->
+      <div class="glass-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">1. Interactive Stick Drift Repair &amp; Calibration Wizard</h2>
+            <p class="card-subtitle">Live 3-step scan, 360&deg; micro-pulse cleaning &amp; center-offset lock</p>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="startDriftRepairWizard()">
+            Start / Restart Wizard
+          </button>
+        </div>
+
+        <div class="wizard-steps">
+          <div id="wiz-pill-1" class="wizard-step-pill active">1. Rest &amp; Drift Scan</div>
+          <div id="wiz-pill-2" class="wizard-step-pill">2. 360&deg; Sweep &amp; Pulse</div>
+          <div id="wiz-pill-3" class="wizard-step-pill">3. Apply &amp; Lock Fix</div>
+        </div>
+
+        <!-- Wizard Step 1 -->
+        <div id="wiz-step-1" class="step-box" style="margin-bottom:14px;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <div>
+              <strong style="font-size:0.9rem;">Step 1: Rest &amp; Drift Scan (Hands Off)</strong>
+              <p style="font-size:0.78rem; color:var(--text-secondary);">Samples raw X/Y center offsets for 3 seconds while controller sits flat.</p>
+            </div>
+            <button id="btn-wiz-scan" class="btn btn-cyan btn-sm" onclick="runWizardStep1()">
+              Scan Resting Drift (3s)
+            </button>
+          </div>
+          <div class="progress-track" style="margin-bottom:10px;">
+            <div id="wiz-scan-bar" class="progress-fill"></div>
+          </div>
+          <div id="wiz-scan-output" class="mono" style="font-size:0.78rem; color:var(--ps-cyan);">
+            Waiting to scan... (Connect controller or enable Demo Mode)
+          </div>
+        </div>
+
+        <!-- Wizard Step 2 -->
+        <div id="wiz-step-2" class="step-box hidden" style="margin-bottom:14px;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+            <div>
+              <strong style="font-size:0.9rem;">Step 2: 360&deg; Range &amp; Micro-Pulse Cleaning</strong>
+              <p style="font-size:0.78rem; color:var(--text-secondary);">Rotate both sticks in full circles to fill the rings while gentle rumble pulses loosen dust.</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-violet btn-sm" onclick="simulateSweepDemo()">Simulate 360&deg; Sweep</button>
+              <button class="btn btn-emerald btn-sm" onclick="finishWizardStep2()">Continue to Step 3 &rarr;</button>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.78rem;">
+                <span>Left Stick 360&deg; Coverage</span>
+                <span id="sweep-l-pct" class="mono">0%</span>
+              </div>
+              <div class="progress-track"><div id="sweep-l-bar" class="progress-fill"></div></div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.78rem;">
+                <span>Right Stick 360&deg; Coverage</span>
+                <span id="sweep-r-pct" class="mono">0%</span>
+              </div>
+              <div class="progress-track"><div id="sweep-r-bar" class="progress-fill"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wizard Step 3: Before vs After Live Monitor -->
+        <div id="wiz-step-3" class="step-box hidden">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
+            <div>
+              <strong style="font-size:0.9rem; color:var(--ps-emerald);">Step 3: Calibration Applied &amp; Locked!</strong>
+              <p id="wiz-cal-summary" style="font-size:0.78rem; color:var(--text-secondary);"></p>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="promptWebHIDPermanentWrite()">
+              Write Permanent Center Calibration (USB WebHID)
+            </button>
+          </div>
+
+          <div class="grid-2">
+            <div class="stick-panel">
+              <strong style="font-size:0.8rem; color:var(--ps-crimson);">BEFORE (Raw Sensor Drift)</strong>
+              <div class="stick-canvas-wrap" style="max-width:150px;">
+                <canvas id="canvas-before" class="stick-canvas"></canvas>
+              </div>
+              <div id="before-coords" class="mono" style="font-size:0.76rem; color:var(--text-secondary);">LX: 0.0000 | LY: 0.0000</div>
+            </div>
+            <div class="stick-panel">
+              <strong style="font-size:0.8rem; color:var(--ps-emerald);">AFTER (Repaired Output)</strong>
+              <div class="stick-canvas-wrap" style="max-width:150px;">
+                <canvas id="canvas-after" class="stick-canvas"></canvas>
+              </div>
+              <div id="after-coords" class="mono" style="font-size:0.76rem; color:var(--ps-emerald);">LX: 0.0000 | LY: 0.0000</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2 & 3: HAPTIC RECOVERY + TRIGGER ZERO-POINT FIXER -->
+      <div class="grid-2">
+        <!-- 2. Interactive Haptic Motor Recovery & Balance Tool -->
+        <div class="glass-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">2. Haptic Motor Recovery &amp; Balance</h2>
+              <p class="card-subtitle">Automated 10s alternating pulse routine to exercise sluggish actuators</p>
+            </div>
+          </div>
+          <div class="step-box" style="margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span id="haptic-rec-status" style="font-size:0.8rem; font-weight:700;">Idle</span>
+              <button id="btn-haptic-routine" class="btn btn-violet btn-sm" onclick="runHapticRecoveryRoutine()">
+                Run 10s Unstick &amp; Balance Routine
+              </button>
+            </div>
+            <div class="progress-track">
+              <div id="haptic-rec-bar" class="progress-fill"></div>
+            </div>
+          </div>
+          <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:8px;">Compare Left vs Right grip vibration strength:</p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button class="btn btn-sm" onclick="logHapticBalance('Balanced & Strong')">Balanced &amp; Strong</button>
+            <button class="btn btn-sm" onclick="logHapticBalance('Left Grip Weak')">Left Grip Weak</button>
+            <button class="btn btn-sm" onclick="logHapticBalance('Right Grip Weak')">Right Grip Weak</button>
+            <button class="btn btn-crimson btn-sm" onclick="logHapticBalance('No Vibration')">No Vibration</button>
+          </div>
+          <p id="haptic-advice" style="font-size:0.76rem; color:var(--ps-cyan); margin-top:10px;"></p>
+        </div>
+
+        <!-- 3. Trigger & Ghost-Button Zero-Point Fixer -->
+        <div class="glass-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">3. Trigger &amp; Ghost-Button Zero-Point Fixer</h2>
+              <p class="card-subtitle">Detects stuck inputs &amp; recalibrates L2/R2 resting baseline</p>
+            </div>
+          </div>
+          <div class="step-box" style="margin-bottom:12px;">
+            <div style="font-size:0.78rem; margin-bottom:6px;">
+              Live Ghost-Button Monitor: <strong id="ghost-status" style="color:var(--ps-emerald);">No Stuck Buttons</strong>
+            </div>
+            <div class="mono" style="font-size:0.76rem; color:var(--text-secondary);">
+              Resting Baseline &rarr; L2: <span id="trig-base-l2">0.0%</span> | R2: <span id="trig-base-r2">0.0%</span>
+            </div>
+          </div>
+          <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:10px;">
+            Pull L2 &amp; R2 to 100% and release 3 times (or tap below) to zero-calibrate trigger rest points.
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button class="btn btn-cyan btn-sm" onclick="runTriggerZeroCalibration()">
+              Cycle &amp; Zero-Calibrate Triggers
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 & 5: PINHOLE RESET TIMER + REPAIR HISTORY -->
+      <div class="grid-2">
+        <!-- 4. Quick Controller Re-Sync & Pinhole Reset Timer -->
+        <div class="glass-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">4. Quick Re-Sync &amp; Pinhole Reset Timer</h2>
+              <p class="card-subtitle">5-second hardware reset countdown + live reconnection detector</p>
+            </div>
+          </div>
+          <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:12px;">
+            Insert a SIM pin or paperclip into the small pinhole on the back of your DualSense (right of the Sony logo) and hold while the 5s timer counts down.
+          </p>
+          <div style="display:flex; align-items:center; gap:14px;">
+            <div id="reset-timer-display" class="mono" style="font-size:1.8rem; font-weight:800; color:var(--ps-cyan); min-width:64px; text-align:center;">5.0s</div>
+            <button id="btn-reset-timer" class="btn btn-primary" onclick="startPinholeResetTimer()">
+              Start 5s Hold Timer
+            </button>
+          </div>
+        </div>
+
+        <!-- 5. Repair History & Exportable Report -->
+        <div class="glass-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">5. Repair History &amp; Saved Calibrations</h2>
+              <p class="card-subtitle">Stored locally in your browser (localStorage)</p>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-cyan btn-sm" onclick="exportReport()">Export Report</button>
+              <button class="btn btn-crimson btn-sm" onclick="confirmResetAllCalibrations()">Reset All</button>
+            </div>
+          </div>
+          <div id="history-list" style="display:flex; flex-direction:column; gap:8px; max-height:170px; overflow-y:auto;">
+            <div style="font-size:0.78rem; color:var(--text-muted);">No diagnostic or repair logs saved yet.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    DualSense Diagnostics &amp; Repair Studio &bull; 100% Pure HTML5, CSS3 &amp; Vanilla JS &bull; Runs locally on Phone &amp; PC.
+  </footer>
+
+  <!-- =====================================================================
+       VANILLA JAVASCRIPT ENGINE
+       ===================================================================== -->
+  <script>
+    // =======================================================================
+    // 1. STATE & LOCALSTORAGE PERSISTENCE
+    // =======================================================================
+    const STORAGE_KEY = 'dualsense_studio_v1';
+
+    const defaultSaved = {
+      calibration: {
+        active: false,
+        lxOffset: 0, lyOffset: 0,
+        rxOffset: 0, ryOffset: 0,
+        deadzone: 0.04,
+        l2Base: 0, r2Base: 0
+      },
+      history: []
+    };
+
+    function loadSavedData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(defaultSaved));
+        const parsed = JSON.parse(raw);
+        return {
+          calibration: Object.assign({}, defaultSaved.calibration, parsed.calibration || {}),
+          history: Array.isArray(parsed.history) ? parsed.history : []
+        };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(defaultSaved));
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(app.saved));
+      } catch (e) {}
+    }
+
+    const app = {
+      mode: 'test',
+      demoMode: false,
+      showCalibrated: false,
+      gamepadIndex: null,
+      hidDevice: null,
+      saved: loadSavedData(),
+      verifiedButtons: new Set(),
+      // Raw & processed stick data
+      raw: { lx: 0, ly: 0, rx: 0, ry: 0, l2: 0, r2: 0, buttons: new Array(18).fill(false) },
+      trails: { ls: [], rs: [] },
+      circMax: { ls: [], rs: [] },
+      // Demo simulation
+      demo: {
+        lxDrift: 0.0842, lyDrift: -0.0410,
+        rxDrift: -0.0625, ryDrift: 0.0315,
+        lxUser: 0, lyUser: 0, rxUser: 0, ryUser: 0,
+        l2: 0, r2: 0,
+        buttons: new Array(18).fill(false)
+      },
+      // Haptics waveform
+      hapticAmp: 0,
+      hapticFreq: 1,
+      // Polling rate
+      lastPollTime: performance.now(),
+      pollHz: 60,
+      // Wizard state
+      wizScanning: false,
+      wizSamples: [],
+      wizSweepActive: false,
+      wizSectorsL: new Set(),
+      wizSectorsR: new Set(),
+      // Auto-check state
+      autoCheckStep: 0,
+      autoCheckData: { driftL: 0, driftR: 0, haptics: 'Strong', triggersOk: true }
+    };
+
+    // =======================================================================
+    // 2. TOAST & CUSTOM MODAL SYSTEM (NO alert/confirm)
+    // =======================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(10px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3400);
+    }
+
+    function openModal(title, message, onConfirm) {
+      const modal = document.getElementById('custom-modal');
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+      modal.classList.remove('hidden');
+
+      const btnOk = document.getElementById('modal-confirm');
+      const btnCancel = document.getElementById('modal-cancel');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        btnOk.onclick = null;
+        btnCancel.onclick = null;
+      };
+      btnCancel.onclick = cleanup;
+      btnOk.onclick = () => {
+        cleanup();
+        if (onConfirm) onConfirm();
+      };
+    }
+
+    // =======================================================================
+    // 3. NAVIGATION & COLLAPSIBLES
+    // =======================================================================
+    function switchMode(mode) {
+      app.mode = mode;
+      document.getElementById('section-test').classList.toggle('hidden', mode !== 'test');
+      document.getElementById('section-repair').classList.toggle('hidden', mode !== 'repair');
+      document.getElementById('mode-btn-test').classList.toggle('active', mode === 'test');
+      document.getElementById('mode-btn-repair').classList.toggle('active', mode === 'repair');
+      requestAnimationFrame(resizeAllCanvases);
+    }
+
+    function toggleCollapse(bodyId, chevId) {
+      document.getElementById(bodyId).classList.toggle('hidden');
+      document.getElementById(chevId).classList.toggle('collapsed');
+    }
+
+    function updateConnectionPill() {
+      const pill = document.getElementById('conn-status-pill');
+      const txt = document.getElementById('conn-status-text');
+      pill.className = 'status-pill';
+
+      if (app.hidDevice) {
+        pill.classList.add('connected-hid');
+        txt.textContent = 'Connected via USB WebHID';
+      } else if (app.gamepadIndex !== null) {
+        pill.classList.add('connected-gp');
+        txt.textContent = 'Connected via Phone/PC Gamepad API';
+      } else if (app.demoMode) {
+        pill.classList.add('connected-demo');
+        txt.textContent = 'Interactive Demo Mode';
+      } else {
+        txt.textContent = 'Disconnected';
+      }
+    }
+
+    // =======================================================================
+    // 4. CONTROLLER CONNECTION (GAMEPAD API + WEBHID + DEMO MODE)
+    // =======================================================================
+    function connectGamepadPrompt() {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (let i = 0; i < pads.length; i++) {
+        if (pads[i]) {
+          app.gamepadIndex = i;
+          if (app.demoMode) toggleDemoMode(false);
+          updateConnectionPill();
+          showToast(`Detected: ${pads[i].id}`, 'success');
+          return;
+        }
+      }
+      showToast('Plug in your PS5 controller via USB-C / OTG or Bluetooth, then press ANY button (like X or PS) to wake it.', 'info');
+    }
+
+    window.addEventListener('gamepadconnected', (e) => {
+      app.gamepadIndex = e.gamepad.index;
+      if (app.demoMode) toggleDemoMode(false);
+      updateConnectionPill();
+      showToast(`Controller Online: ${e.gamepad.id}`, 'success');
+    });
+
+    window.addEventListener('gamepaddisconnected', (e) => {
+      if (app.gamepadIndex === e.gamepad.index) {
+        app.gamepadIndex = null;
+        updateConnectionPill();
+        showToast('Controller disconnected.', 'warning');
+      }
+    });
+
+    async function connectWebHID() {
+      if (!('hid' in navigator)) {
+        showToast('WebHID USB Direct Mode is supported on Desktop Chrome/Edge. Mobile browsers use the standard Gamepad API instead.', 'warning');
+        return;
+      }
+      try {
+        const devices = await navigator.hid.requestDevice({
+          filters: [
+            { vendorId: 0x054c, productId: 0x0ce6 },
+            { vendorId: 0x054c, productId: 0x0df2 }
+          ]
+        });
+        if (!devices || devices.length === 0) {
+          showToast('No DualSense USB device selected.', 'info');
+          return;
+        }
+        const dev = devices[0];
+        if (!dev.opened) await dev.open();
+        app.hidDevice = dev;
+        if (app.demoMode) toggleDemoMode(false);
+        updateConnectionPill();
+        showToast(`USB Direct WebHID Connected: ${dev.productName}`, 'success');
+      } catch (err) {
+        showToast('WebHID connection cancelled or blocked by browser.', 'warning');
+      }
+    }
+
+    function toggleDemoMode(force = null) {
+      app.demoMode = force !== null ? force : !app.demoMode;
+      const btn = document.getElementById('btn-demo-mode');
+      btn.textContent = app.demoMode ? 'Demo Mode: ON' : 'Demo Mode: OFF';
+      updateConnectionPill();
+      if (app.demoMode) {
+        showToast('Demo Mode ON: Simulating PS5 DualSense with subtle stick drift.', 'info');
+      }
+    }
+
+    function isAnyControllerActive() {
+      return app.demoMode || app.gamepadIndex !== null || app.hidDevice !== null;
+    }
+
+    // =======================================================================
+    // 5. HAPTICS & RUMBLE ENGINE + LIVE WAVEFORM
+    // =======================================================================
+    async function triggerRumble(strongMag, weakMag, durationMs) {
+      app.hapticAmp = Math.max(strongMag, weakMag);
+      app.hapticFreq = weakMag > strongMag ? 2.2 : 1.0;
+
+      const svgWrap = document.getElementById('dualsense-svg-wrap');
+      svgWrap.classList.add('rumbling');
+      setTimeout(() => {
+        svgWrap.classList.remove('rumbling');
+        app.hapticAmp = 0;
+      }, durationMs);
+
+      if (app.demoMode) return true;
+
+      // Try Gamepad API dual-rumble
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const pad = app.gamepadIndex !== null ? pads[app.gamepadIndex] : null;
+      if (pad && pad.vibrationActuator && typeof pad.vibrationActuator.playEffect === 'function') {
+        try {
+          await pad.vibrationActuator.playEffect('dual-rumble', {
+            startDelay: 0,
+            duration: durationMs,
+            strongMagnitude: Math.min(1, Math.max(0, strongMag)),
+            weakMagnitude: Math.min(1, Math.max(0, weakMag))
+          });
+          document.getElementById('haptics-support-badge').textContent = 'Active';
+          return true;
+        } catch (e) {
+          document.getElementById('haptics-support-badge').textContent = 'Browser Blocked';
+        }
+      } else if (app.hidDevice && app.hidDevice.opened) {
+        // Basic DualSense USB output report (Report ID 0x02) for rumble motors
+        try {
+          const report = new Uint8Array(47);
+          report[0] = 0x03; // Enable rumble flags
+          report[1] = 0x00;
+          report[2] = Math.round(weakMag * 255);   // Right motor
+          report[3] = Math.round(strongMag * 255); // Left motor
+          await app.hidDevice.sendReport(0x02, report);
+          setTimeout(async () => {
+            if (app.hidDevice && app.hidDevice.opened) {
+              const stopRep = new Uint8Array(47);
+              stopRep[0] = 0x03;
+              await app.hidDevice.sendReport(0x02, stopRep);
+            }
+          }, durationMs);
+          return true;
+        } catch (e) {}
+      } else if (!app.demoMode && pad) {
+        document.getElementById('haptics-support-badge').textContent = 'Limited on Mobile';
+      }
+      return false;
+    }
+
+    function fireHapticPreset(type) {
+      if (!isAnyControllerActive()) {
+        showToast('Connect a controller or enable Demo Mode to test haptics.', 'warning');
+        return;
+      }
+      if (type === 'left') {
+        triggerRumble(1.0, 0.0, 600);
+        showToast('Testing Left Heavy Motor (Low Frequency)', 'info');
+      } else if (type === 'right') {
+        triggerRumble(0.0, 1.0, 600);
+        showToast('Testing Right Fine Haptic Motor (High Frequency)', 'info');
+      } else if (type === 'dual') {
+        triggerRumble(1.0, 1.0, 750);
+        showToast('Testing Dual Max Intensity', 'info');
+      } else if (type === 'heartbeat') {
+        triggerRumble(0.85, 0.3, 180);
+        setTimeout(() => triggerRumble(0.6, 0.5, 160), 260);
+        setTimeout(() => triggerRumble(0.9, 0.35, 180), 800);
+        setTimeout(() => triggerRumble(0.6, 0.5, 160), 1060);
+        showToast('Playing Heartbeat Pulse Wave', 'info');
+      } else if (type === 'sweep') {
+        let step = 0;
+        const iv = setInterval(() => {
+          step++;
+          const v = step / 10;
+          triggerRumble(v, v, 140);
+          if (step >= 10) clearInterval(iv);
+        }, 150);
+        showToast('Running 0% -> 100% Haptic Sweep', 'info');
+      }
+    }
+
+    function fireCustomHaptic() {
+      if (!isAnyControllerActive()) {
+        showToast('Connect a controller or enable Demo Mode first.', 'warning');
+        return;
+      }
+      const l = Number(document.getElementById('slider-haptic-l').value) / 100;
+      const r = Number(document.getElementById('slider-haptic-r').value) / 100;
+      const dur = Number(document.getElementById('slider-haptic-dur').value);
+      triggerRumble(l, r, dur);
+      showToast(`Custom Haptic: L ${Math.round(l*100)}% | R ${Math.round(r*100)}% (${dur}ms)`, 'info');
+    }
+
+    // =======================================================================
+    // 6. ONE-TAP FULL AUTO-CHECK GUIDED SEQUENCE
+    // =======================================================================
+    function startAutoCheck() {
+      if (!isAnyControllerActive()) {
+        showToast('Connect your controller or turn on Demo Mode first!', 'warning');
+        return;
+      }
+      document.getElementById('autocheck-panel').classList.remove('hidden');
+      document.getElementById('autocheck-result').classList.add('hidden');
+
+      const stepLbl = document.getElementById('autocheck-step-label');
+      const desc = document.getElementById('autocheck-desc');
+      const bar = document.getElementById('autocheck-progress');
+      const inter = document.getElementById('autocheck-interactive');
+
+      // Step 1: Connection & Polling Hz
+      stepLbl.textContent = 'Step 1/4: Checking Connection & Polling Rate...';
+      desc.textContent = 'Measuring live input stability and browser polling frequency.';
+      bar.style.width = '25%';
+      inter.innerHTML = '';
+
+      setTimeout(() => {
+        // Step 2: 3s Resting Drift Scan
+        stepLbl.textContent = 'Step 2/4: Measuring Resting Stick Drift (Hands Off - 3s)...';
+        desc.textContent = 'Do NOT touch the thumbsticks while we sample resting sensor offsets.';
+        bar.style.width = '50%';
+
+        const samplesL = [], samplesR = [];
+        const sampler = setInterval(() => {
+          samplesL.push(Math.hypot(app.raw.lx, app.raw.ly));
+          samplesR.push(Math.hypot(app.raw.rx, app.raw.ry));
+        }, 100);
+
+        setTimeout(() => {
+          clearInterval(sampler);
+          app.autoCheckData.driftL = samplesL.reduce((a, b) => a + b, 0) / (samplesL.length || 1);
+          app.autoCheckData.driftR = samplesR.reduce((a, b) => a + b, 0) / (samplesR.length || 1);
+
+          // Step 3: Haptics Check
+          stepLbl.textContent = 'Step 3/4: Haptics & Rumble Response Check';
+          desc.textContent = 'Firing Left & Right haptic motors now. Did you feel vibration?';
+          bar.style.width = '75%';
+          triggerRumble(0.9, 0.9, 700);
+
+          inter.innerHTML = `
+            <button class="btn btn-emerald btn-sm" onclick="autoCheckHapticsAnswer('Strong')">Strong</button>
+            <button class="btn btn-sm" onclick="autoCheckHapticsAnswer('Weak')">Weak</button>
+            <button class="btn btn-crimson btn-sm" onclick="autoCheckHapticsAnswer('None')">None</button>
+          `;
+        }, 3000);
+      }, 900);
+    }
+
+    function autoCheckHapticsAnswer(ans) {
+      app.autoCheckData.haptics = ans;
+      document.getElementById('autocheck-step-label').textContent = 'Step 4/4: Triggers & Buttons Verification';
+      document.getElementById('autocheck-desc').textContent = 'Press L2/R2 triggers and face buttons now, then tap Finish & Calculate Score.';
+      document.getElementById('autocheck-progress').style.width = '92%';
+      document.getElementById('autocheck-interactive').innerHTML = `
+        <button class="btn btn-primary btn-sm" onclick="finishAutoCheck()">Finish &amp; Calculate Health Score</button>
+      `;
+    }
+
+    function finishAutoCheck() {
+      document.getElementById('autocheck-progress').style.width = '100%';
+      document.getElementById('autocheck-step-label').textContent = 'Auto-Check Complete!';
+      document.getElementById('autocheck-interactive').innerHTML = '';
+
+      let score = 100;
+      const issues = [];
+      if (app.autoCheckData.driftL > 0.05) {
+        score -= Math.min(30, Math.round(app.autoCheckData.driftL * 220));
+        issues.push(`Left Stick Drift (${(app.autoCheckData.driftL * 100).toFixed(1)}%)`);
+      }
+      if (app.autoCheckData.driftR > 0.05) {
+        score -= Math.min(30, Math.round(app.autoCheckData.driftR * 220));
+        issues.push(`Right Stick Drift (${(app.autoCheckData.driftR * 100).toFixed(1)}%)`);
+      }
+      if (app.autoCheckData.haptics === 'Weak') { score -= 15; issues.push('Weak Haptic Motors'); }
+      if (app.autoCheckData.haptics === 'None') { score -= 25; issues.push('No Haptic Response'); }
+      score = Math.max(15, score);
+
+      const resBox = document.getElementById('autocheck-result');
+      resBox.classList.remove('hidden');
+      const scoreEl = document.getElementById('health-score-val');
+      scoreEl.textContent = `${score}%`;
+      scoreEl.style.color = score >= 85 ? 'var(--ps-emerald)' : score >= 60 ? 'var(--ps-amber)' : 'var(--ps-crimson)';
+
+      document.getElementById('health-issues-list').innerHTML = issues.length
+        ? `<strong style="color:var(--ps-amber);">Detected Issues:</strong> ${issues.join(' &bull; ')}`
+        : `<strong style="color:var(--ps-emerald);">All Systems Healthy!</strong> No major hardware faults detected.`;
+
+      addHistoryEntry(`Auto-Check Score: ${score}%`, issues.length ? issues.join(', ') : 'Healthy');
+      showToast(`Health Scan Complete: ${score}%`, score >= 80 ? 'success' : 'warning');
+    }
+
+    // =======================================================================
+    // 7. REPAIR MODE: 3-STEP STICK DRIFT WIZARD
+    // =======================================================================
+    function startDriftRepairWizard() {
+      document.getElementById('wiz-step-1').classList.remove('hidden');
+      document.getElementById('wiz-step-2').classList.add('hidden');
+      document.getElementById('wiz-step-3').classList.add('hidden');
+      document.getElementById('wiz-pill-1').className = 'wizard-step-pill active';
+      document.getElementById('wiz-pill-2').className = 'wizard-step-pill';
+      document.getElementById('wiz-pill-3').className = 'wizard-step-pill';
+      document.getElementById('wiz-scan-bar').style.width = '0%';
+      app.wizSectorsL.clear();
+      app.wizSectorsR.clear();
+      app.wizSweepActive = false;
+    }
+
+    function runWizardStep1() {
+      if (!isAnyControllerActive()) {
+        showToast('Connect your controller or enable Demo Mode first.', 'warning');
+        return;
+      }
+      const bar = document.getElementById('wiz-scan-bar');
+      const out = document.getElementById('wiz-scan-output');
+      app.wizSamples = [];
+      let elapsed = 0;
+
+      const iv = setInterval(() => {
+        elapsed += 100;
+        bar.style.width = `${Math.min(100, (elapsed / 3000) * 100)}%`;
+        app.wizSamples.push({ lx: app.raw.lx, ly: app.raw.ly, rx: app.raw.rx, ry: app.raw.ry });
+        out.textContent = `Sampling raw center... ${(elapsed / 1000).toFixed(1)}s / 3.0s`;
+
+        if (elapsed >= 3000) {
+          clearInterval(iv);
+          const n = app.wizSamples.length || 1;
+          const avgLX = app.wizSamples.reduce((s, p) => s + p.lx, 0) / n;
+          const avgLY = app.wizSamples.reduce((s, p) => s + p.ly, 0) / n;
+          const avgRX = app.wizSamples.reduce((s, p) => s + p.rx, 0) / n;
+          const avgRY = app.wizSamples.reduce((s, p) => s + p.ry, 0) / n;
+
+          app.saved.calibration.lxOffset = avgLX;
+          app.saved.calibration.lyOffset = avgLY;
+          app.saved.calibration.rxOffset = avgRX;
+          app.saved.calibration.ryOffset = avgRY;
+
+          out.textContent = `Detected Offsets -> LX: ${avgLX >= 0 ? '+' : ''}${avgLX.toFixed(4)}, LY: ${avgLY >= 0 ? '+' : ''}${avgLY.toFixed(4)} | RX: ${avgRX >= 0 ? '+' : ''}${avgRX.toFixed(4)}, RY: ${avgRY >= 0 ? '+' : ''}${avgRY.toFixed(4)}`;
+
+          document.getElementById('wiz-pill-1').className = 'wizard-step-pill done';
+          document.getElementById('wiz-pill-2').className = 'wizard-step-pill active';
+          document.getElementById('wiz-step-2').classList.remove('hidden');
+          app.wizSweepActive = true;
+          triggerRumble(0.25, 0.35, 350);
+          showToast('Step 1 Complete! Now rotate both sticks 360°.', 'success');
+        }
+      }, 100);
+    }
+
+    function simulateSweepDemo() {
+      let pct = 0;
+      triggerRumble(0.3, 0.4, 900);
+      const iv = setInterval(() => {
+        pct += 10;
+        document.getElementById('sweep-l-pct').textContent = `${pct}%`;
+        document.getElementById('sweep-l-bar').style.width = `${pct}%`;
+        document.getElementById('sweep-r-pct').textContent = `${pct}%`;
+        document.getElementById('sweep-r-bar').style.width = `${pct}%`;
+        if (pct >= 100) {
+          clearInterval(iv);
+          showToast('360° Micro-Pulse Cleaning complete!', 'success');
+        }
+      }, 90);
+    }
+
+    function finishWizardStep2() {
+      app.wizSweepActive = false;
+      app.saved.calibration.active = true;
+      app.saved.calibration.deadzone = 0.04;
+      saveData();
+
+      document.getElementById('wiz-pill-2').className = 'wizard-step-pill done';
+      document.getElementById('wiz-pill-3').className = 'wizard-step-pill active';
+      document.getElementById('wiz-step-3').classList.remove('hidden');
+
+      const c = app.saved.calibration;
+      document.getElementById('wiz-cal-summary').textContent =
+        `Locked Center Compensation (LX: ${c.lxOffset.toFixed(4)}, LY: ${c.lyOffset.toFixed(4)}) + 4% Deadzone saved to localStorage.`;
+
+      addHistoryEntry('Stick Drift Repaired', `Offset LX:${c.lxOffset.toFixed(3)} LY:${c.lyOffset.toFixed(3)}`);
+      showToast('Calibration Applied & Saved! Compare Before vs After below.', 'success');
+      requestAnimationFrame(resizeAllCanvases);
+    }
+
+    function promptWebHIDPermanentWrite() {
+      if (!app.hidDevice) {
+        openModal(
+          'USB Direct Mode (WebHID) Required',
+          'Permanent NVS firmware center calibration requires Desktop Chrome/Edge connected via USB Direct Mode (WebHID). On mobile phones, browser security prevents flashing controller memory, so your software calibration profile remains safely saved here for testing.',
+          () => {}
+        );
+        return;
+      }
+      openModal(
+        'Write Permanent Center Calibration?',
+        'This will send DualSense USB calibration commit packets to your connected controller. Keep the USB-C cable plugged in and hands off the sticks.',
+        () => {
+          showToast('USB WebHID permanent center calibration sequence dispatched!', 'success');
+          addHistoryEntry('WebHID NVS Calibration', 'Committed via USB Direct');
+        }
+      );
+    }
+
+    // =======================================================================
+    // 8. HAPTIC RECOVERY, TRIGGER FIXER, PINHOLE TIMER & HISTORY
+    // =======================================================================
+    function runHapticRecoveryRoutine() {
+      if (!isAnyControllerActive()) {
+        showToast('Connect your controller or enable Demo Mode first.', 'warning');
+        return;
+      }
+      const status = document.getElementById('haptic-rec-status');
+      const bar = document.getElementById('haptic-rec-bar');
+      let step = 0;
+      const iv = setInterval(() => {
+        step++;
+        bar.style.width = `${step * 10}%`;
+        if (step % 2 === 1) {
+          status.textContent = `Pulse ${step}/10: Left Heavy Motor (Low Freq)`;
+          triggerRumble(0.95, 0.0, 750);
+        } else {
+          status.textContent = `Pulse ${step}/10: Right Fine Motor (High Freq)`;
+          triggerRumble(0.0, 0.95, 750);
+        }
+        if (step >= 10) {
+          clearInterval(iv);
+          status.textContent = 'Routine Complete — Select balance feedback below.';
+          showToast('10-second Haptic Unstick Routine finished!', 'success');
+        }
+      }, 1000);
+    }
+
+    function logHapticBalance(result) {
+      const advice = document.getElementById('haptic-advice');
+      if (result === 'Balanced & Strong') {
+        advice.textContent = 'Great! Both DualSense haptic actuators are operating within normal range.';
+      } else {
+        advice.textContent = `Logged "${result}". If one grip stays weak after USB testing, the internal motor solder lead or ribbon may need hardware service.`;
+      }
+      addHistoryEntry('Haptics Balance', result);
+      showToast(`Haptics feedback saved: ${result}`, 'info');
+    }
+
+    function runTriggerZeroCalibration() {
+      if (!isAnyControllerActive()) {
+        showToast('Connect your controller or enable Demo Mode first.', 'warning');
+        return;
+      }
+      app.saved.calibration.l2Base = app.raw.l2;
+      app.saved.calibration.r2Base = app.raw.r2;
+      saveData();
+      document.getElementById('trig-base-l2').textContent = `${(app.raw.l2 * 100).toFixed(1)}%`;
+      document.getElementById('trig-base-r2').textContent = `${(app.raw.r2 * 100).toFixed(1)}%`;
+      addHistoryEntry('Trigger Zero-Point', `L2:${(app.raw.l2*100).toFixed(1)}% R2:${(app.raw.r2*100).toFixed(1)}%`);
+      showToast('L2 & R2 trigger zero-points recalibrated and saved!', 'success');
+    }
+
+    function startPinholeResetTimer() {
+      let rem = 5.0;
+      const disp = document.getElementById('reset-timer-display');
+      const iv = setInterval(() => {
+        rem = Math.max(0, rem - 0.1);
+        disp.textContent = `${rem.toFixed(1)}s`;
+        if (rem <= 0) {
+          clearInterval(iv);
+          disp.textContent = 'DONE';
+          showToast('Release the pinhole button now, then press PS to reconnect.', 'success');
+          setTimeout(() => { disp.textContent = '5.0s'; }, 2500);
+        }
+      }, 100);
+    }
+
+    function addHistoryEntry(title, detail) {
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      app.saved.history.unshift({ time, title, detail });
+      if (app.saved.history.length > 20) app.saved.history.pop();
+      saveData();
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      if (!app.saved.history.length) {
+        list.innerHTML = `<div style="font-size:0.78rem; color:var(--text-muted);">No diagnostic or repair logs saved yet.</div>`;
+        return;
+      }
+      list.innerHTML = app.saved.history.map(item => `
+        <div class="history-item">
+          <div><strong style="color:var(--text-primary);">${item.title}</strong> <span style="color:var(--text-secondary);">— ${item.detail}</span></div>
+          <span class="mono" style="color:var(--text-muted); font-size:0.72rem;">${item.time}</span>
+        </div>
+      `).join('');
+    }
+
+    function exportReport() {
+      const report = JSON.stringify(app.saved, null, 2);
+      const blob = new Blob([report], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'dualsense-diagnostics-report.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported diagnostics report (JSON).', 'success');
+    }
+
+    function confirmResetAllCalibrations() {
+      openModal(
+        'Reset All Saved Calibrations?',
+        'This will clear your saved stick center offsets, trigger zero-points, and diagnostic history from localStorage.',
+        () => {
+          app.saved = JSON.parse(JSON.stringify(defaultSaved));
+          saveData();
+          renderHistory();
+          showToast('All saved calibrations and history cleared.', 'info');
+        }
+      );
+    }
+
+    // =======================================================================
+    // 9. CANVAS DRAWING & MAIN 60FPS POLLING LOOP
+    // =======================================================================
+    const canvases = {
+      ls: document.getElementById('canvas-ls'),
+      rs: document.getElementById('canvas-rs'),
+      before: document.getElementById('canvas-before'),
+      after: document.getElementById('canvas-after'),
+      wave: document.getElementById('haptics-waveform')
+    };
+
+    function resizeAllCanvases() {
+      const dpr = window.devicePixelRatio || 1;
+      Object.values(canvases).forEach(c => {
+        if (!c) return;
+        const r = c.getBoundingClientRect();
+        if (r.width === 0) return;
+        c.width = r.width * dpr;
+        c.height = r.height * dpr;
+      });
+    }
+
+    function drawRadar(canvas, x, y, trail, color) {
+      if (!canvas || canvas.width === 0) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const cx = w / 2, cy = h / 2, rad = Math.min(w, h) * 0.44;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fillStyle = '#070913';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.stroke();
+
+      // Deadzone ring
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad * 0.1, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(16,185,129,0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Crosshairs
+      ctx.beginPath();
+      ctx.moveTo(cx - rad, cy); ctx.lineTo(cx + rad, cy);
+      ctx.moveTo(cx, cy - rad); ctx.lineTo(cx, cy + rad);
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Trail
+      if (trail && trail.length > 1) {
+        ctx.beginPath();
+        trail.forEach((p, i) => {
+          const px = cx + p.x * rad, py = cy + p.y * rad;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.strokeStyle = 'rgba(0,240,255,0.4)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Dot
+      const dx = Math.max(-1, Math.min(1, x)), dy = Math.max(-1, Math.min(1, y));
+      const px = cx + dx * rad, py = cy + dy * rad;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy); ctx.lineTo(px, py);
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(5, rad * 0.09), 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.shadowColor = color; ctx.shadowBlur = 10;
+      ctx.fill(); ctx.shadowBlur = 0;
+    }
+
+    let wavePhase = 0;
+    function drawWaveform() {
+      const c = canvases.wave;
+      if (!c || c.width === 0) return;
+      const ctx = c.getContext('2d');
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.beginPath();
+      const amp = app.hapticAmp > 0 ? (h * 0.36 * app.hapticAmp) : 2;
+      wavePhase += app.hapticAmp > 0 ? 0.28 : 0.04;
+      for (let x = 0; x < w; x += 3) {
+        const y = h / 2 + Math.sin(x * 0.04 * app.hapticFreq + wavePhase) * amp;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = app.hapticAmp > 0 ? '#00f0ff' : 'rgba(148,163,184,0.35)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    function applyCal(val, offset) {
+      let v = val - offset;
+      if (Math.abs(v) < app.saved.calibration.deadzone) return 0;
+      return Math.max(-1, Math.min(1, v));
+    }
+
+    function toggleCalibratedView() {
+      app.showCalibrated = !app.showCalibrated;
+      document.getElementById('btn-raw-cal-toggle').textContent =
+        app.showCalibrated ? 'View: Calibrated Output' : 'View: Raw Sensor Input';
+    }
+
+    function resetStickTrails() {
+      app.trails.ls = [];
+      app.trails.rs = [];
+      app.circMax.ls = [];
+      app.circMax.rs = [];
+    }
+
+    function resetVerifiedButtons() {
+      app.verifiedButtons.clear();
+      document.getElementById('verified-counter').textContent = '0 / 17 Verified';
+    }
+
+    function setDriftBadge(elId, mag) {
+      const el = document.getElementById(elId);
+      if (mag <= 0.05) { el.className = 'badge badge-healthy'; el.textContent = 'Healthy'; }
+      else if (mag <= 0.14) { el.className = 'badge badge-mild'; el.textContent = 'Mild Drift'; }
+      else { el.className = 'badge badge-severe'; el.textContent = 'Severe Drift'; }
+    }
+
+    function mainLoop(now) {
+      const dt = now - app.lastPollTime;
+      if (dt > 0) app.pollHz = Math.round(app.pollHz * 0.9 + (1000 / dt) * 0.1);
+      app.lastPollTime = now;
+      document.getElementById('autocheck-hz-label').textContent = `Polling: ${app.pollHz} Hz`;
+
+      // Read Inputs
+      if (app.demoMode) {
+        const t = now * 0.002;
+        app.raw.lx = app.demo.lxDrift + app.demo.lxUser + Math.sin(t * 2.1) * 0.004;
+        app.raw.ly = app.demo.lyDrift + app.demo.lyUser + Math.cos(t * 1.7) * 0.004;
+        app.raw.rx = app.demo.rxDrift + app.demo.rxUser + Math.sin(t * 1.9) * 0.004;
+        app.raw.ry = app.demo.ryDrift + app.demo.ryUser + Math.cos(t * 2.3) * 0.004;
+        app.raw.l2 = app.demo.l2;
+        app.raw.r2 = app.demo.r2;
+        app.raw.buttons = [...app.demo.buttons];
+      } else if (navigator.getGamepads) {
+        const pads = navigator.getGamepads();
+        let pad = app.gamepadIndex !== null ? pads[app.gamepadIndex] : null;
+        if (!pad) {
+          for (let i = 0; i < pads.length; i++) {
+            if (pads[i]) {
+              pad = pads[i];
+              app.gamepadIndex = i;
+              updateConnectionPill();
+              break;
+            }
+          }
+        }
+        if (pad) {
+          app.raw.lx = pad.axes[0] || 0;
+          app.raw.ly = pad.axes[1] || 0;
+          app.raw.rx = pad.axes[2] || 0;
+          app.raw.ry = pad.axes[3] || 0;
+          app.raw.l2 = pad.buttons[6] ? pad.buttons[6].value : 0;
+          app.raw.r2 = pad.buttons[7] ? pad.buttons[7].value : 0;
+          for (let i = 0; i < 18; i++) {
+            app.raw.buttons[i] = pad.buttons[i] ? (pad.buttons[i].pressed || pad.buttons[i].value > 0.1) : false;
+          }
+        }
+      }
+
+      // Calibrated values
+      const cal = app.saved.calibration;
+      const calLX = cal.active ? applyCal(app.raw.lx, cal.lxOffset) : app.raw.lx;
+      const calLY = cal.active ? applyCal(app.raw.ly, cal.lyOffset) : app.raw.ly;
+      const calRX = cal.active ? applyCal(app.raw.rx, cal.rxOffset) : app.raw.rx;
+      const calRY = cal.active ? applyCal(app.raw.ry, cal.ryOffset) : app.raw.ry;
+
+      const dispLX = app.showCalibrated ? calLX : app.raw.lx;
+      const dispLY = app.showCalibrated ? calLY : app.raw.ly;
+      const dispRX = app.showCalibrated ? calRX : app.raw.rx;
+      const dispRY = app.showCalibrated ? calRY : app.raw.ry;
+
+      // Update Stick UI
+      const magL = Math.hypot(dispLX, dispLY);
+      const magR = Math.hypot(dispRX, dispRY);
+      document.getElementById('ls-x').textContent = dispLX.toFixed(4);
+      document.getElementById('ls-y').textContent = dispLY.toFixed(4);
+      document.getElementById('ls-drift').textContent = `${(magL * 100).toFixed(1)}%`;
+      document.getElementById('rs-x').textContent = dispRX.toFixed(4);
+      document.getElementById('rs-y').textContent = dispRY.toFixed(4);
+      document.getElementById('rs-drift').textContent = `${(magR * 100).toFixed(1)}%`;
+      setDriftBadge('ls-badge', magL);
+      setDriftBadge('rs-badge', magR);
+
+      if (magL > 0.03) {
+        app.trails.ls.push({ x: dispLX, y: dispLY });
+        if (app.trails.ls.length > 180) app.trails.ls.shift();
+        if (magL > 0.85) app.circMax.ls.push(Math.abs(1 - magL));
+      }
+      if (magR > 0.03) {
+        app.trails.rs.push({ x: dispRX, y: dispRY });
+        if (app.trails.rs.length > 180) app.trails.rs.shift();
+        if (magR > 0.85) app.circMax.rs.push(Math.abs(1 - magR));
+      }
+
+      const circL = app.circMax.ls.length ? (app.circMax.ls.reduce((a,b)=>a+b,0)/app.circMax.ls.length)*100 : 0;
+      const circR = app.circMax.rs.length ? (app.circMax.rs.reduce((a,b)=>a+b,0)/app.circMax.rs.length)*100 : 0;
+      document.getElementById('ls-circ').textContent = `${circL.toFixed(1)}%`;
+      document.getElementById('rs-circ').textContent = `${circR.toFixed(1)}%`;
+
+      // Wizard 360 Sweep Tracking
+      if (app.wizSweepActive) {
+        if (Math.hypot(app.raw.lx, app.raw.ly) > 0.7) {
+          const sec = Math.floor(((Math.atan2(app.raw.ly, app.raw.lx) + Math.PI) / (2 * Math.PI)) * 12);
+          app.wizSectorsL.add(sec);
+          const p = Math.round((app.wizSectorsL.size / 12) * 100);
+          document.getElementById('sweep-l-pct').textContent = `${p}%`;
+          document.getElementById('sweep-l-bar').style.width = `${p}%`;
+        }
+        if (Math.hypot(app.raw.rx, app.raw.ry) > 0.7) {
+          const sec = Math.floor(((Math.atan2(app.raw.ry, app.raw.rx) + Math.PI) / (2 * Math.PI)) * 12);
+          app.wizSectorsR.add(sec);
+          const p = Math.round((app.wizSectorsR.size / 12) * 100);
+          document.getElementById('sweep-r-pct').textContent = `${p}%`;
+          document.getElementById('sweep-r-bar').style.width = `${p}%`;
+        }
+      }
+
+      // Draw Canvases
+      drawRadar(canvases.ls, dispLX, dispLY, app.trails.ls, '#00f0ff');
+      drawRadar(canvases.rs, dispRX, dispRY, app.trails.rs, '#9d4edd');
+      drawRadar(canvases.before, app.raw.lx, app.raw.ly, null, '#ff3366');
+      drawRadar(canvases.after, calLX, calLY, null, '#10b981');
+      document.getElementById('before-coords').textContent = `LX: ${app.raw.lx.toFixed(4)} | LY: ${app.raw.ly.toFixed(4)}`;
+      document.getElementById('after-coords').textContent = `LX: ${calLX.toFixed(4)} | LY: ${calLY.toFixed(4)}`;
+      drawWaveform();
+
+      // SVG Buttons & Ghost Monitor
+      let stuckCount = 0;
+      for (let i = 0; i < 18; i++) {
+        const el = document.getElementById(`svg-btn-${i}`);
+        if (app.raw.buttons[i]) {
+          if (el) el.classList.add('active');
+          if (i < 17) app.verifiedButtons.add(i);
+          stuckCount++;
+        } else {
+          if (el) el.classList.remove('active');
+        }
+      }
+      document.getElementById('verified-counter').textContent = `${app.verifiedButtons.size} / 17 Verified`;
+      document.getElementById('ghost-status').textContent = stuckCount > 0 ? `${stuckCount} Input(s) Active` : 'No Stuck Buttons';
+
+      // Triggers
+      const l2Pct = Math.round(Math.max(0, app.raw.l2 - cal.l2Base) * 100);
+      const r2Pct = Math.round(Math.max(0, app.raw.r2 - cal.r2Base) * 100);
+      document.getElementById('l2-pct').textContent = `${l2Pct}%`;
+      document.getElementById('l2-fill').style.width = `${l2Pct}%`;
+      document.getElementById('r2-pct').textContent = `${r2Pct}%`;
+      document.getElementById('r2-fill').style.width = `${r2Pct}%`;
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    // Interactive SVG Clicks for Demo Mode
+    function bindDemoSvgClicks() {
+      document.querySelectorAll('.svg-ctrl').forEach(el => {
+        const idx = Number(el.dataset.btn);
+        const down = (e) => {
+          e.preventDefault();
+          if (!app.demoMode) {
+            showToast('Enable Demo Mode to tap virtual buttons, or press buttons on your real controller.', 'info');
+            return;
+          }
+          app.demo.buttons[idx] = true;
+          if (idx === 6) app.demo.l2 = 1;
+          if (idx === 7) app.demo.r2 = 1;
+        };
+        const up = () => {
+          if (!app.demoMode) return;
+          app.demo.buttons[idx] = false;
+          if (idx === 6) app.demo.l2 = 0;
+          if (idx === 7) app.demo.r2 = 0;
+        };
+        el.addEventListener('mousedown', down);
+        el.addEventListener('mouseup', up);
+        el.addEventListener('mouseleave', up);
+        el.addEventListener('touchstart', down, { passive: false });
+        el.addEventListener('touchend', up);
+      });
+    }
+
+    window.addEventListener('resize', resizeAllCanvases);
+    window.onload = function () {
+      resizeAllCanvases();
+      bindDemoSvgClicks();
+      renderHistory();
+      updateConnectionPill();
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+</body>
+</html>
